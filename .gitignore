@@ -1,0 +1,50 @@
+# Python
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Secrets
+.env
+.env.*
+*.key
+*.pem
+local_config.*
+
+# Logs and temporary
+*.log
+*.tmp
+*.bak
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# User data and exports
+uploads/
+exports/
+output/
+outputs/
+tmp/
+temp/
+*.pdf
+*.docx
+*.zip
+papers/
+reports/
+workspace/
+user_data/

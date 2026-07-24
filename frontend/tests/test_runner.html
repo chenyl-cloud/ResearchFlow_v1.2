@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'unsafe-inline' 'self'; connect-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none';">
+  <title>ResearchFlow 测试运行器</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background: #1a1a2e;
+      color: #e0e0e0;
+      padding: 24px;
+      line-height: 1.6;
+    }
+    h1 {
+      color: #64ffda;
+      font-size: 1.8em;
+      margin-bottom: 8px;
+    }
+    .subtitle {
+      color: #8892b0;
+      margin-bottom: 24px;
+      font-size: 0.95em;
+    }
+    .test-item {
+      background: #16213e;
+      border: 1px solid #233554;
+      border-radius: 6px;
+      padding: 12px 16px;
+      margin-bottom: 8px;
+    }
+    .test-header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .test-name {
+      font-weight: 600;
+      font-size: 0.95em;
+    }
+    .badge {
+      display: inline-block;
+      padding: 2px 10px;
+      border-radius: 4px;
+      font-size: 0.8em;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+    }
+    .badge-pass { background: #1b5e20; color: #69f0ae; }
+    .badge-fail { background: #b71c1c; color: #ff8a80; }
+    .badge-manual { background: #e65100; color: #ffe082; }
+    .test-detail {
+      margin-top: 6px;
+      font-size: 0.88em;
+      color: #8892b0;
+      padding-left: 4px;
+    }
+    .summary {
+      background: #16213e;
+      border: 1px solid #233554;
+      border-radius: 8px;
+      padding: 20px;
+      margin-top: 24px;
+      font-size: 1.05em;
+    }
+    .summary-pass { color: #69f0ae; }
+    .summary-fail { color: #ff8a80; }
+    .summary-manual { color: #ffe082; }
+    .summary h2 {
+      color: #64ffda;
+      margin-bottom: 12px;
+      font-size: 1.3em;
+    }
+    .error-trace {
+      color: #ff8a80;
+      font-size: 0.85em;
+      margin-top: 4px;
+      padding-left: 4px;
+    }
+  </style>
+</head>
+<body>
+  <h1>ResearchFlow 测试运行器</h1>
+  <p class="subtitle">自动运行 TEST_CASES 中的所有测试用例，无需外部依赖</p>
+  <p id="range-info" style="color:#8b949e;margin-bottom:8px;"></p>
+  <p id="progress" style="color:#64ffda;margin-bottom:16px;">准备中...</p>
+  <div id="results"></div>
+  <div id="summary"></div>
+
+  <!-- Scripts (order must match index.html) -->
+  <script src="../js/knowledge_base.js"></script>
+  <script src="../js/rules.js"></script>
+  <script src="../js/analyzer.js"></script>
+  <script src="../js/exporter.js"></script>
+  <script src="test_cases.js"></script>
+
+  <script>
+    (function () {
+      var resultsEl = document.getElementById("results");
+      var summaryEl = document.getElementById("summary");
+      var progressEl = document.getElementById("progress");
+      var rangeInfoEl = document.getElementById("range-info");
+      var passCount = 0;
+      var failCount = 0;
+      var manualCount = 0;
+      var MAX_DETAIL_LEN = 300;
+
+      // 解析 URL 查询参数
+      var params = new URLSearchParams(location.search);
+      var onlyParam = params.get("only");
+      var fromParam = params.get("from");
+      var toParam = params.get("to");
+
+      // 确定测试范围（基于 1-based 索引）
+      var startIdx = 0;
+      var endIdx = TEST_CASES.length;
+      var rangeLabel = "全部 " + TEST_CASES.length + " 项";
+
+      if (onlyParam !== null) {
+        var onlyNum = parseInt(onlyParam, 10);
+        if (!isNaN(onlyNum) && onlyNum >= 1 && onlyNum <= TEST_CASES.length) {
+          startIdx = onlyNum - 1;
+          endIdx = onlyNum;
+          rangeLabel = "仅第 " + onlyNum + " 项";
+        }
+      } else if (fromParam !== null || toParam !== null) {
+        var fromNum = fromParam !== null ? parseInt(fromParam, 10) : 1;
+        var toNum = toParam !== null ? parseInt(toParam, 10) : TEST_CASES.length;
+        if (!isNaN(fromNum) && fromNum >= 1) startIdx = fromNum - 1;
+        if (!isNaN(toNum) && toNum <= TEST_CASES.length) endIdx = toNum;
+        startIdx = Math.max(0, Math.min(startIdx, TEST_CASES.length - 1));
+        endIdx = Math.max(startIdx + 1, Math.min(endIdx, TEST_CASES.length));
+        rangeLabel = "第 " + (startIdx + 1) + "—" + endIdx + " 项";
+      }
+
+      rangeInfoEl.textContent = "测试范围：" + rangeLabel;
+
+      var testList = [];
+      for (var i = startIdx; i < endIdx; i++) {
+        testList.push(TEST_CASES[i]);
+      }
+      var index = 0;
+      var total = testList.length;
+
+      function truncateDetail(detail) {
+        if (!detail) return "";
+        var s = String(detail);
+        if (s.length > MAX_DETAIL_LEN) {
+          return s.substring(0, MAX_DETAIL_LEN) + "...（已截断）";
+        }
+        return s;
+      }
+
+      function runNextTest() {
+        if (index >= total) {
+          finishTests();
+          return;
+        }
+
+        var tc = testList[index];
+        var originalIdx = startIdx + index;  // 原始 0-based 索引
+        progressEl.textContent = "正在执行 " + (index + 1) + " / " + total + "（全局第 " + (originalIdx + 1) + " 项）：" + tc.name;
+
+        var result;
+        try {
+          result = tc.fn();
+        } catch (e) {
+          result = { pass: false, detail: "测试抛出异常: " + (e.message || e) };
+        }
+
+        var item = document.createElement("div");
+        item.className = "test-item";
+
+        var header = document.createElement("div");
+        header.className = "test-header";
+
+        var nameSpan = document.createElement("span");
+        nameSpan.className = "test-name";
+        nameSpan.textContent = (originalIdx + 1) + ". " + tc.name;
+
+        var badge = document.createElement("span");
+        badge.className = "badge";
+
+        var isManual = result.detail && result.detail.indexOf("需人工测试") >= 0;
+
+        if (isManual) {
+          badge.textContent = "需人工测试";
+          badge.className += " badge-manual";
+          manualCount++;
+        } else if (result.pass) {
+          badge.textContent = "PASS";
+          badge.className += " badge-pass";
+          passCount++;
+        } else {
+          badge.textContent = "FAIL";
+          badge.className += " badge-fail";
+          failCount++;
+        }
+
+        header.appendChild(nameSpan);
+        header.appendChild(badge);
+        item.appendChild(header);
+
+        var detailText = truncateDetail(result.detail);
+        if (detailText) {
+          var detail = document.createElement("div");
+          detail.className = "test-detail";
+          detail.textContent = detailText;
+          item.appendChild(detail);
+        }
+
+        resultsEl.appendChild(item);
+
+        // 释放引用，让 GC 有机会回收
+        result = null;
+        tc = null;
+        index++;
+        setTimeout(runNextTest, 0);
+      }
+
+      function finishTests() {
+        progressEl.textContent = "全部测试执行完毕";
+
+        var sumDiv = document.createElement("div");
+        sumDiv.className = "summary";
+
+        var sumTitle = document.createElement("h2");
+        sumTitle.textContent = "测试汇总";
+        sumDiv.appendChild(sumTitle);
+
+        var total2 = passCount + failCount + manualCount;
+
+        var line1 = document.createElement("p");
+        line1.textContent = "总计: " + total2 + " 个测试";
+        sumDiv.appendChild(line1);
+
+        var line2 = document.createElement("p");
+        line2.className = "summary-pass";
+        line2.textContent = "通过: " + passCount;
+        sumDiv.appendChild(line2);
+
+        var line3 = document.createElement("p");
+        line3.className = "summary-fail";
+        line3.textContent = "失败: " + failCount;
+        sumDiv.appendChild(line3);
+
+        var line4 = document.createElement("p");
+        line4.className = "summary-manual";
+        line4.textContent = "需人工测试: " + manualCount;
+        sumDiv.appendChild(line4);
+
+        summaryEl.appendChild(sumDiv);
+      }
+
+      // 启动异步分批执行
+      setTimeout(runNextTest, 0);
+    })();
+  </script>
+</body>
+</html>

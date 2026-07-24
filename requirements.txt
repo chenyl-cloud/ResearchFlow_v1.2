@@ -1,0 +1,5 @@
+fastapi==0.139.1
+uvicorn==0.51.0
+openai==2.45.0
+pypdf==5.6.1
+python-docx==1.1.2

@@ -1,0 +1,160 @@
+{
+  "status": "ok",
+  "ai_analysis": {
+    "summaries": {
+      "one_sentence": "本文提出一种基于候选动作序列搜索的机器人动作预测方法，联合优化三种损失函数进行训练。",
+      "brief": "本文研究机器人动作预测，输入包括机器人当前观测、历史动作和目标位置，输出为候选动作序列。训练阶段采用学习率 1e-4、batch size 64 联合优化三种损失，推理阶段使用候选动作序列搜索。在仿真环境中准确率达到 76.3%，成功率为 88.7%。",
+      "detailed": "本文针对机器人动作预测问题，提出了一种基于候选动作序列搜索的方法。该方法以机器人当前观测、历史动作和目标位置作为输入，输出候选动作序列。训练阶段采用学习率 1e-4 和 batch size 64，联合优化三种损失函数。推理阶段通过候选动作序列搜索生成最终动作。实验在仿真环境中进行，准确率达到 76.3%，成功率为 88.7%。"
+    },
+    "research_context": {
+      "background": "机器人动作预测是机器人学习领域的核心问题之一，传统方法难以处理复杂环境下的长时序动作规划。",
+      "problem": "如何在复杂仿真环境中实现高准确率的机器人动作预测，同时保持合理的推理速度。",
+      "objective": "提出一种基于候选动作序列搜索的机器人动作预测方法，通过联合优化三种损失函数提升预测准确率和成功率。",
+      "supporting_evidence_ids": ["P1-S1"]
+    },
+    "input_output": {
+      "inputs": [
+        {"name": "机器人当前观测", "type": "tensor", "description": "当前时刻的环境观测状态", "evidence_id": "P1-S1", "evidence_type": "direct_extract", "requires_review": false},
+        {"name": "历史动作", "type": "tensor", "description": "过去若干步的动作序列", "evidence_id": "P1-S1", "evidence_type": "direct_extract", "requires_review": false},
+        {"name": "目标位置", "type": "tensor", "description": "机器人需要到达的目标坐标", "evidence_id": "P1-S1", "evidence_type": "direct_extract", "requires_review": false}
+      ],
+      "outputs": [
+        {"name": "候选动作序列", "type": "tensor", "description": "预测的未来动作序列", "evidence_id": "P1-S2", "evidence_type": "direct_extract", "requires_review": false},
+        {"name": "动作概率分布", "type": "tensor", "description": "每个候选动作的置信度", "evidence_id": "P1-S2", "evidence_type": "direct_extract", "requires_review": false}
+      ],
+      "training_phase": "训练阶段采用学习率 1e-4、batch size 64，联合优化三种损失函数（行为克隆损失、时序一致性损失、目标导向损失）。",
+      "inference_phase": "推理阶段使用候选动作序列搜索，从候选集中选取最优动作序列执行。"
+    },
+    "method_explanation": {
+      "modules": [
+        {"name": "观测编码器", "purpose": "将原始观测编码为特征向量", "input": "机器人当前观测", "output": "特征向量", "detail": "使用多层感知机编码观测状态"},
+        {"name": "动作解码器", "purpose": "从特征向量解码出动作序列", "input": "特征向量", "output": "候选动作序列", "detail": "自回归方式逐步生成动作"}
+      ],
+      "causal_chain": ["观测编码 → 特征提取", "特征提取 → 动作解码", "动作解码 → 候选序列搜索"],
+      "flow_steps": [
+        {"step_id": "1", "name": "观测编码", "detail": "将当前观测编码为特征向量", "evidence_id": "P2-S1", "evidence_type": "direct_extract", "requires_review": false},
+        {"step_id": "2", "name": "动作解码", "detail": "从特征向量解码候选动作序列", "evidence_id": "P2-S1", "evidence_type": "direct_extract", "requires_review": false},
+        {"step_id": "3", "name": "序列搜索", "detail": "从候选集中搜索最优动作序列", "evidence_id": "P2-S2", "evidence_type": "model_inference", "requires_review": true}
+      ]
+    },
+    "term_classroom": {
+      "terms": [
+        {
+          "english_term": "Action Sequence",
+          "chinese_name": "动作序列",
+          "plain_explanation": "机器人按时间顺序执行的一系列动作。",
+          "formal_definition": "在时间步 t 到 T 内，机器人执行的离散动作集合 a_{t:T}。",
+          "role_in_paper": "本文的预测目标",
+          "prerequisites": ["机器人状态空间", "动作空间"],
+          "similar_concepts": ["轨迹规划", "运动原语"],
+          "evidence_id": "P1-S1",
+          "evidence_type": "direct_extract",
+          "requires_review": false
+        }
+      ]
+    },
+    "experimental_setup": {
+      "parameters": [
+        {"name": "学习率", "value": "1e-4", "note": "Adam 优化器学习率", "evidence_id": "P2-S1", "evidence_type": "direct_extract", "requires_review": false},
+        {"name": "batch size", "value": "64", "note": "训练批大小", "evidence_id": "P2-S1", "evidence_type": "direct_extract", "requires_review": false}
+      ],
+      "datasets": [
+        {"name": "仿真环境数据集", "description": "基于物理仿真器生成的机器人导航场景", "scale": "10000 个场景", "evidence_id": "P3-S1", "evidence_type": "direct_extract", "requires_review": false}
+      ],
+      "metrics": [
+        {"name": "准确率", "description": "动作预测与真实动作的匹配度", "evidence_id": "P3-S1", "evidence_type": "direct_extract", "requires_review": false},
+        {"name": "成功率", "description": "机器人成功到达目标的比例", "evidence_id": "P3-S1", "evidence_type": "direct_extract", "requires_review": false}
+      ]
+    },
+    "experiments": {
+      "baselines": [
+        {"name": "BC-only", "description": "仅使用行为克隆损失的基线方法", "evidence_id": "P3-S1", "evidence_type": "direct_extract", "requires_review": false}
+      ],
+      "ablation_studies": [
+        {"name": "去除时序一致性损失", "finding": "准确率下降约 5%", "evidence_id": "P3-S1", "evidence_type": "direct_extract", "requires_review": false}
+      ],
+      "main_results": [
+        {"metric": "准确率", "value": "76.3%", "comparison": "比基线高 8.2%", "evidence_id": "P3-S1", "evidence_type": "direct_extract", "requires_review": false}
+      ],
+      "supports_conclusion": true,
+      "support_reasoning": "实验结果表明所提方法在准确率和成功率上均优于基线方法。"
+    },
+    "contributions": {
+      "author_declared": [
+        {"claim": "提出基于候选动作序列搜索的动作预测框架", "evidence_id": "P1-S1", "evidence_type": "direct_extract", "requires_review": false}
+      ],
+      "model_inferred": [
+        {"claim": "三种损失函数的联合优化是性能提升的关键", "reasoning": "消融实验表明去除任一损失都会导致性能下降", "evidence_type": "model_inference", "requires_review": true}
+      ]
+    },
+    "limitations": {
+      "author_acknowledged": [
+        {"claim": "仅在仿真环境中验证，未在真实机器人上测试", "evidence_id": "P3-S1", "evidence_type": "direct_extract", "requires_review": false}
+      ],
+      "model_inferred": [
+        {"claim": "候选集大小对推理速度有显著影响", "reasoning": "更大的候选集虽然提高准确率但增加推理延迟", "evidence_type": "model_inference", "requires_review": true}
+      ]
+    },
+    "reproduction": {
+      "conditions": ["学习率 1e-4", "batch size 64", "Adam 优化器", "三种损失函数联合优化"],
+      "difficulties": ["仿真环境配置复杂", "候选集大小需要调参"],
+      "minimal_roadmap": [
+        {"phase": "环境搭建", "duration": "1-2 天", "tasks": "安装仿真器、准备数据集"},
+        {"phase": "模型训练", "duration": "3-5 天", "tasks": "按 1e-4 学习率和 batch size 64 训练"},
+        {"phase": "评估验证", "duration": "1 天", "tasks": "在测试集上评估准确率和成功率"}
+      ]
+    },
+    "learning_guide": {
+      "key_conclusions": [
+        {"conclusion": "候选动作序列搜索能有效提升机器人动作预测的准确率", "evidence_ids": ["P3-S1"], "page_nums": null},
+        {"conclusion": "三种损失函数的联合优化是必要的", "evidence_ids": ["P3-S1"], "page_nums": null}
+      ],
+      "prerequisite_knowledge": ["行为克隆", "序列建模", "损失函数设计"],
+      "reading_order": ["先读引言了解问题", "再读方法理解框架", "最后读实验验证效果"]
+    },
+    "evidence_map": {
+      "key_conclusions": [
+        {"conclusion": "输入包括机器人当前观测、历史动作和目标位置", "evidence_ids": ["P1-S1"], "page_nums": null},
+        {"conclusion": "训练使用学习率 1e-4 和 batch size 64", "evidence_ids": ["P2-S1"], "page_nums": null},
+        {"conclusion": "准确率达到 76.3%，成功率 88.7%", "evidence_ids": ["P3-S1"], "page_nums": null}
+      ]
+    },
+    "metadata": {
+      "provider": "deepseek",
+      "model": "deepseek-v4-flash",
+      "generated_at": "2026-07-19T11:00:00Z",
+      "chunked": false,
+      "total_chunks": 0,
+      "token_usage": {
+        "prompt_tokens": 1630,
+        "completion_tokens": 3575,
+        "total_tokens": 5205
+      }
+    }
+  },
+  "usage": {
+    "prompt_tokens": 1630,
+    "completion_tokens": 3575,
+    "total_tokens": 5205
+  },
+  "provider": "deepseek",
+  "model": "deepseek-v4-flash",
+  "duration_ms": 29228,
+  "analysis_depth": "detailed",
+  "partial": false,
+  "invalid_evidence_count": 0,
+  "warnings": [],
+  "diagnostics": {
+    "input_total_chars": 175,
+    "input_paragraph_count": 3,
+    "input_evidence_count": 3,
+    "input_section_count": 1,
+    "input_first_paragraph_preview": "本文研究机器人动作预测。输入：机器人当前观测、历史动作、目标位置。输出：候选动作序列。",
+    "raw_response_chars": 4638,
+    "raw_top_level_keys": ["summaries", "research_context", "input_output", "method_explanation", "term_classroom", "experimental_setup", "experiments", "contributions", "limitations", "reproduction", "learning_guide", "evidence_map", "metadata"],
+    "missing_top_level_keys": [],
+    "normalized_partial": false,
+    "normalization_warnings_count": 0,
+    "normalization_warnings_preview": []
+  }
+}

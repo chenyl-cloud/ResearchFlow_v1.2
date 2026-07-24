@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'unsafe-inline' 'self'; connect-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'none';">
+  <title>ResearchFlow｜研流 v1.2 — 论文 AI 讲解工具</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <noscript>
+    <p>⚠️ ResearchFlow 需要 JavaScript 支持才能运行。请在浏览器设置中启用 JavaScript，或使用支持 JavaScript 的浏览器打开本页面。</p>
+  </noscript>
+
+  <header class="app-header">
+    <div class="header-content">
+      <div class="logo-area">
+        <h1 class="app-title">ResearchFlow｜研流</h1>
+        <span class="version-badge">v1.2 · AI 讲解</span>
+      </div>
+      <div class="header-badges">
+        <span class="badge">🔒 本地处理</span>
+        <span class="badge">📝 可核验</span>
+      </div>
+    </div>
+  </header>
+
+  <div class="step-indicator">
+    <div class="step-tracks" id="stepTracks"></div>
+  </div>
+
+  <main class="app-main">
+    <div class="step-container">
+
+      <section id="step1" class="step-section">
+        <div class="step-card card">
+          <div class="step-header">
+            <span class="step-number">01</span>
+            <h2 class="step-title">Provider 与 API Key 设置</h2>
+          </div>
+          <div class="step-body">
+            <p class="step-desc">选择 AI 提供商并设置 API Key。Key 仅发送至本地后端内存，不持久化存储。</p>
+            
+            <div class="provider-options">
+              <label class="provider-option">
+                <input type="radio" name="provider" value="deepseek" checked>
+                <span class="provider-label">
+                  <span class="provider-name">DeepSeek</span>
+                  <span class="provider-desc">默认推荐，稳定可靠</span>
+                </span>
+              </label>
+              <label class="provider-option">
+                <input type="radio" name="provider" value="glm">
+                <span class="provider-label">
+                  <span class="provider-name">GLM</span>
+                  <span class="provider-desc">
+                    <span class="experimental-tag">实验性</span>
+                    智谱 AI
+                  </span>
+                </span>
+              </label>
+            </div>
+            <div id="glmKeyHint" class="hint-box" style="display:none;">
+              请使用智谱开放平台<strong>普通 API Key</strong>。Coding Plan 套餐 Key 使用不同接口，当前模式不直接通用。
+            </div>
+
+            <div class="config-group">
+              <div class="config-row">
+                <label for="modelInput">模型名称：</label>
+                <input type="text" id="modelInput" placeholder="例如：deepseek-v4-flash / glm-4.7-flash">
+              </div>
+              <div class="config-row">
+                <label for="apiKeyInput">API Key：</label>
+                <input type="password" id="apiKeyInput" placeholder="输入 API Key">
+              </div>
+              <div class="btn-group">
+                <button class="btn btn-primary" id="setKeyBtn">🔑 设置 Key</button>
+                <button class="btn btn-secondary" id="testConnBtn">🔌 测试连接</button>
+                <button class="btn btn-danger" id="clearKeyBtn">🗑️ 清除 Key</button>
+              </div>
+              <div class="key-status" id="keyStatus">Key 状态：未设置</div>
+            </div>
+
+            <div class="step-actions">
+              <button class="btn btn-primary btn-next" id="toStep2Btn" disabled>下一步：导入文档 →</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="step2" class="step-section" style="display:none;">
+        <div class="step-card card">
+          <div class="step-header">
+            <span class="step-number">02</span>
+            <h2 class="step-title">文档导入</h2>
+          </div>
+          <div class="step-body">
+            <p class="step-desc">支持 PDF、DOCX、TXT、Markdown 格式，或直接粘贴文本。</p>
+            
+            <div class="import-options">
+              <div class="import-tab-row">
+                <button class="import-tab active" data-import-tab="file">📁 文件导入</button>
+                <button class="import-tab" data-import-tab="paste">📋 粘贴文本</button>
+              </div>
+
+              <div id="importTab-file" class="import-tab-content">
+                <div class="drop-zone" id="dropZone">
+                  <div class="drop-zone-icon">📄</div>
+                  <div class="drop-zone-text">拖拽文件到此处，或</div>
+                  <button class="btn btn-secondary" id="browseFileBtn">选择文件</button>
+                  <div class="drop-zone-hint">支持 PDF（≤15MB）、DOCX（≤10MB）、TXT/MD（≤2MB）</div>
+                  <input type="file" id="fileInput" accept=".pdf,.docx,.txt,.md" style="display:none;">
+                </div>
+                <div class="file-info" id="fileInfo" style="display:none;"></div>
+              </div>
+
+              <div id="importTab-paste" class="import-tab-content" style="display:none;">
+                <textarea id="pasteInput" placeholder="在此粘贴论文文本内容...&#10;&#10;最多 200,000 字符"></textarea>
+                <div class="char-count" id="pasteCharCount">字符数：0</div>
+              </div>
+            </div>
+
+            <div class="import-status" id="importStatus"></div>
+
+            <div class="step-actions">
+              <button class="btn btn-secondary" id="backToStep1Btn">← 返回上一步</button>
+              <button class="btn btn-primary btn-next" id="toStep3Btn" disabled>下一步：提取预览 →</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="step3" class="step-section" style="display:none;">
+        <div class="step-card card">
+          <div class="step-header">
+            <span class="step-number">03</span>
+            <h2 class="step-title">本地解析与提取预览</h2>
+          </div>
+          <div class="step-body">
+            <p class="step-desc">查看提取结果，确认文本质量后继续。</p>
+            
+            <div class="extraction-summary" id="extractionSummary"></div>
+            
+            <div class="extraction-preview" id="extractionPreview"></div>
+
+            <div class="step-actions">
+              <button class="btn btn-secondary" id="backToStep2Btn">← 返回上一步</button>
+              <button class="btn btn-primary btn-next" id="toStep4Btn">下一步：确认质量 →</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="step4" class="step-section" style="display:none;">
+        <div class="step-card card">
+          <div class="step-header">
+            <span class="step-number">04</span>
+            <h2 class="step-title">用户确认提取质量</h2>
+          </div>
+          <div class="step-body">
+            <div class="quality-warning" id="qualityWarning" style="display:none;"></div>
+            
+            <div class="confirm-box">
+              <label class="confirm-checkbox">
+                <input type="checkbox" id="qualityConfirm">
+                <span>我已检查提取文本，确认继续</span>
+              </label>
+            </div>
+
+            <div class="step-actions">
+              <button class="btn btn-secondary" id="backToStep3Btn">← 返回上一步</button>
+              <button class="btn btn-primary btn-next" id="toStep5Btn" disabled>下一步：预处理摘要 →</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="step5" class="step-section" style="display:none;">
+        <div class="step-card card">
+          <div class="step-header">
+            <span class="step-number">05</span>
+            <h2 class="step-title">本地预处理摘要</h2>
+          </div>
+          <div class="step-body">
+            <p class="step-desc">本地规则预处理结果，仅为候选，不代表论文最终结论。</p>
+            
+            <div class="preprocess-notice">
+              <span class="notice-icon">⚠️</span>
+              <span>本地预处理结果仅为候选，不代表论文最终结论</span>
+            </div>
+
+            <div class="preprocess-summary" id="preprocessSummary"></div>
+            <div class="preprocess-warnings" id="preprocessWarnings" style="display:none;"></div>
+
+            <div class="step-actions">
+              <button class="btn btn-secondary" id="backToStep4Btn">← 返回上一步</button>
+              <button class="btn btn-primary btn-next" id="toStep6Btn">下一步：AI 讲解设置 →</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="step6" class="step-section" style="display:none;">
+        <div class="step-card card">
+          <div class="step-header">
+            <span class="step-number">06</span>
+            <h2 class="step-title">AI 讲解设置</h2>
+          </div>
+          <div class="step-body">
+            <p class="step-desc">选择讲解详细程度，配置 AI 讲解参数。</p>
+            
+            <div class="ai-config-summary">
+              <div class="config-item">
+                <span class="config-label">Provider：</span>
+                <span class="config-value" id="configProvider">—</span>
+              </div>
+              <div class="config-item">
+                <span class="config-label">模型：</span>
+                <span class="config-value" id="configModel">—</span>
+              </div>
+            </div>
+
+            <div class="detail-options">
+              <h3 class="option-group-title">讲解详细程度</h3>
+              <label class="detail-option">
+                <input type="radio" name="detailLevel" value="brief" checked>
+                <span class="detail-label">简要讲解</span>
+                <span class="detail-desc">快速了解论文核心内容，约 3000~5000 字输出</span>
+              </label>
+              <label class="detail-option">
+                <input type="radio" name="detailLevel" value="detailed">
+                <span class="detail-label">详细讲解</span>
+                <span class="detail-desc">深入理解论文细节，约 8000~15000 字输出</span>
+              </label>
+            </div>
+
+            <div class="step-actions">
+              <button class="btn btn-secondary" id="backToStep5Btn">← 返回上一步</button>
+              <button class="btn btn-primary btn-next" id="toStep7Btn">下一步：分块确认 →</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="step7" class="step-section" style="display:none;">
+        <div class="step-card card">
+          <div class="step-header">
+            <span class="step-number">07</span>
+            <h2 class="step-title">调用范围、分块和 Token 确认</h2>
+          </div>
+          <div class="step-body">
+            <p class="step-desc">确认调用范围、分块数量和预估 Token 用量。</p>
+            
+            <div class="chunk-summary" id="chunkSummary"></div>
+            <div class="chunk-list" id="chunkList"></div>
+
+            <div class="confirm-box">
+              <label class="confirm-checkbox">
+                <input type="checkbox" id="chunkConfirm">
+                <span id="chunkConfirmText">我确认以上分块和调用次数</span>
+              </label>
+            </div>
+
+            <div class="step-actions">
+              <button class="btn btn-secondary" id="backToStep6Btn">← 返回上一步</button>
+              <button class="btn btn-primary btn-next" id="startAnalyzeBtn" disabled>开始 AI 讲解 →</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="step8" class="step-section" style="display:none;">
+        <div class="step-card card">
+          <div class="step-header">
+            <span class="step-number">08</span>
+            <h2 class="step-title">分析进度</h2>
+          </div>
+          <div class="step-body">
+            <div class="progress-container">
+              <div class="progress-bar">
+                <div class="progress-fill" id="progressFill"></div>
+              </div>
+              <div class="progress-text" id="progressText">准备中...</div>
+              <div class="progress-percent" id="progressPercent">0%</div>
+            </div>
+
+            <div class="progress-log" id="progressLog"></div>
+
+            <div class="step-actions" style="justify-content:center;">
+              <button class="btn btn-danger" id="cancelAnalyzeBtn">⏹ 停止分析</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="step9" class="step-section" style="display:none;">
+        <div class="step-card card result-card">
+          <div class="step-header">
+            <span class="step-number">09</span>
+            <h2 class="step-title">论文讲解结果</h2>
+          </div>
+          <div class="step-body">
+            <div class="result-tabs" id="resultTabs"></div>
+            <div class="result-content" id="resultContent"></div>
+
+            <div class="step-actions">
+              <button class="btn btn-secondary" id="backToStep7Btn">← 返回分块确认</button>
+              <button class="btn btn-primary btn-next" id="toStep10Btn">下一步：导出与清除 →</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="step10" class="step-section" style="display:none;">
+        <div class="step-card card">
+          <div class="step-header">
+            <span class="step-number">10</span>
+            <h2 class="step-title">导出和清除当前文档</h2>
+          </div>
+          <div class="step-body">
+            <p class="step-desc">导出讲解结果，或清除当前文档状态。</p>
+            
+            <div class="export-section">
+              <h3 class="option-group-title">导出讲解结果</h3>
+              <div class="export-options">
+                <label class="export-option">
+                  <input type="checkbox" id="includeFullText">
+                  <span>包含完整原文文本</span>
+                </label>
+              </div>
+              <div class="btn-group">
+                <button class="btn btn-secondary" id="exportMdBtn">📝 导出 Markdown</button>
+                <button class="btn btn-secondary" id="exportJsonBtn">📋 导出 JSON</button>
+              </div>
+            </div>
+
+            <div class="clear-section">
+              <h3 class="option-group-title">清除当前文档</h3>
+              <p class="section-hint">清除原始文件、提取文本、解析结果、分块状态和 AI 结果。API Key 不受影响。</p>
+              <button class="btn btn-danger" id="clearDocBtn">🗑️ 清除当前文档</button>
+            </div>
+
+            <div class="key-clear-section">
+              <h3 class="option-group-title">API Key 管理</h3>
+              <p class="section-hint">清除后端内存中存储的 API Key。</p>
+              <button class="btn btn-danger" id="clearKeyStep10Btn">🗑️ 清除 API Key</button>
+            </div>
+
+            <div class="step-actions" style="justify-content:center;">
+              <button class="btn btn-primary" id="restartBtn">🔄 重新开始</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </div>
+  </main>
+
+  <div id="modalOverlay" class="modal-overlay" style="display:none;">
+    <div class="modal-backdrop"></div>
+    <div class="modal-container" id="modalContainer"></div>
+  </div>
+
+  <footer class="app-footer">
+    <p class="muted-text">ResearchFlow｜研流 v1.2 · 本地科研文献 AI 讲解工具</p>
+  </footer>
+
+  <script src="js/version.js"></script>
+  <script>
+    // 动态加载业务脚本，确保版本参数生效
+    var scripts = [
+      "document_importer.js",
+      "explanation_renderer.js",
+      "chunk_confirm_dialog.js",
+      "exporter.js",
+      "ai_panel.js",
+      "app.js"
+    ];
+    for (var i = 0; i < scripts.length; i++) {
+      var s = document.createElement("script");
+      s.src = ResearchFlowVersion.getScriptPath(scripts[i]);
+      document.body.appendChild(s);
+    }
+  </script>
+</body>
+</html>
